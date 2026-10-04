@@ -1,0 +1,454 @@
+openapi: 3.0.3
+info:
+  title: Finance Management API
+  version: 1.0.0
+  description: REST API for managing finance spaces, budgets and transactions.
+
+servers:
+  - url: http://localhost:3001
+    description: Local development server
+
+tags:
+  - name: Spaces
+    description: Finance space management
+  - name: Budgets
+    description: Budget management
+  - name: Transactions
+    description: Income and expense transaction management
+
+paths:
+  /api/health:
+    get:
+      summary: Check API health
+      responses:
+        "200":
+          description: API is running
+
+  /api/spaces:
+    get:
+      tags:
+        - Spaces
+      summary: List finance spaces
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            example: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            example: 10
+        - name: userID
+          in: query
+          schema:
+            type: integer
+            example: 1
+      responses:
+        "200":
+          description: List of finance spaces
+        "400":
+          description: Invalid pagination or filter parameters
+
+    post:
+      tags:
+        - Spaces
+      summary: Create finance space
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSpaceRequest"
+      responses:
+        "201":
+          description: Finance space created
+        "404":
+          description: User not found
+        "422":
+          description: Invalid payload
+
+  /api/spaces/{id}:
+    get:
+      tags:
+        - Spaces
+      summary: Get finance space by id
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Finance space found
+        "400":
+          description: Invalid space id
+        "404":
+          description: Finance space not found
+
+    patch:
+      tags:
+        - Spaces
+      summary: Update finance space
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSpaceRequest"
+      responses:
+        "200":
+          description: Finance space updated
+        "400":
+          description: Invalid space id
+        "404":
+          description: Finance space not found
+        "422":
+          description: Invalid payload
+
+    delete:
+      tags:
+        - Spaces
+      summary: Delete finance space
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Finance space deleted
+        "400":
+          description: Invalid space id
+        "404":
+          description: Finance space not found
+
+  /api/spaces/{id}/summary:
+    get:
+      tags:
+        - Spaces
+      summary: Get finance space summary
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Summary built from finance space, budgets and transactions
+        "400":
+          description: Invalid space id
+        "404":
+          description: Finance space not found
+
+  /api/budgets:
+    get:
+      tags:
+        - Budgets
+      summary: List budgets
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            example: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            example: 10
+        - name: spaceId
+          in: query
+          schema:
+            type: integer
+            example: 1
+      responses:
+        "200":
+          description: List of budgets
+        "400":
+          description: Invalid pagination or filter parameters
+
+  /api/budgets/{id}:
+    get:
+      tags:
+        - Budgets
+      summary: Get budget by id
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Budget found
+        "400":
+          description: Invalid budget id
+        "404":
+          description: Budget not found
+
+    patch:
+      tags:
+        - Budgets
+      summary: Update budget
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBudgetRequest"
+      responses:
+        "200":
+          description: Budget updated
+        "400":
+          description: Invalid budget id
+        "404":
+          description: Budget not found
+        "422":
+          description: Invalid payload
+
+    delete:
+      tags:
+        - Budgets
+      summary: Delete budget
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Budget deleted
+        "400":
+          description: Invalid budget id
+        "404":
+          description: Budget not found
+
+  /api/spaces/{spaceId}/budgets:
+    post:
+      tags:
+        - Budgets
+      summary: Create budget in finance space
+      parameters:
+        - name: spaceId
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBudgetRequest"
+      responses:
+        "201":
+          description: Budget created
+        "400":
+          description: Invalid space id
+        "404":
+          description: Finance space not found
+        "422":
+          description: Invalid payload
+
+  /api/transactions:
+    get:
+      tags:
+        - Transactions
+      summary: List transactions
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            example: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            example: 10
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [INCOME, EXPENSE]
+            example: EXPENSE
+        - name: budgetId
+          in: query
+          schema:
+            type: integer
+            example: 1
+      responses:
+        "200":
+          description: List of transactions
+        "400":
+          description: Invalid pagination or filter parameters
+
+  /api/transactions/{id}:
+    get:
+      tags:
+        - Transactions
+      summary: Get transaction by id
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Transaction found
+        "400":
+          description: Invalid transaction id
+        "404":
+          description: Transaction not found
+
+    patch:
+      tags:
+        - Transactions
+      summary: Update transaction
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTransactionRequest"
+      responses:
+        "200":
+          description: Transaction updated
+        "400":
+          description: Invalid transaction id
+        "404":
+          description: Transaction not found
+        "422":
+          description: Invalid payload
+
+    delete:
+      tags:
+        - Transactions
+      summary: Delete transaction
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Transaction deleted
+        "400":
+          description: Invalid transaction id
+        "404":
+          description: Transaction not found
+
+  /api/budgets/{budgetId}/transactions:
+    post:
+      tags:
+        - Transactions
+      summary: Create transaction in budget
+      parameters:
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionRequest"
+      responses:
+        "201":
+          description: Transaction created
+        "400":
+          description: Invalid budget id
+        "404":
+          description: Budget not found
+        "422":
+          description: Invalid payload
+
+components:
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        example: 1
+
+  schemas:
+    CreateSpaceRequest:
+      type: object
+      required:
+        - userID
+        - name
+      properties:
+        userID:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Keliones biudzetas
+        description:
+          type: string
+          example: Islaidos kelionei
+
+    UpdateSpaceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Atnaujinta erdve
+        description:
+          type: string
+          example: Atnaujintas aprasymas
+
+    CreateBudgetRequest:
+      type: object
+      required:
+        - name
+        - limit
+      properties:
+        name:
+          type: string
+          example: Transportas
+        limit:
+          type: number
+          example: 120
+
+    UpdateBudgetRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Transportas ir kuras
+        limit:
+          type: number
+          example: 180
+
+    CreateTransactionRequest:
+      type: object
+      required:
+        - type
+        - amount
+        - date
+      properties:
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+          example: EXPENSE
+        amount:
+          type: number
+          example: 25.99
+        comment:
+          type: string
+          example: Kuras
+        date:
+          type: string
+          format: date
+          example: 2026-10-04
+
+    UpdateTransactionRequest:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [INCOME, EXPENSE]
+          example: EXPENSE
+        amount:
+          type: number
+          example: 30
+        comment:
+          type: string
+          example: Atnaujintas komentaras
+        date:
+          type: string
+          format: date
+          example: 2026-10-04

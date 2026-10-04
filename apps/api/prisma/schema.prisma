@@ -1,0 +1,62 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum UserRole{
+  USER 
+  ADMIN
+}
+enum TransactionType {
+  INCOME 
+  EXPENSE
+}
+model User {
+  id Int @id @default(autoincrement())
+  email String @unique
+  name String
+  passwordHash String
+  role UserRole @default(USER)
+  isBlocked Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  spaces FinanceSpace[]
+}
+model FinanceSpace {
+  id Int @id @default(autoincrement())
+  userID Int 
+  name String 
+  description String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userID], references: [id], onDelete: Cascade)
+  budgets Budget[]
+}
+model Budget {
+  id        Int           @id @default(autoincrement())
+  spaceId   Int
+  name      String
+  limit     Decimal       @db.Decimal(10, 2)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  space        FinanceSpace  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          Int             @id @default(autoincrement())
+  budgetId    Int
+  type        TransactionType
+  amount      Decimal         @db.Decimal(10, 2)
+  comment     String?
+  date        DateTime
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  budget      Budget          @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+}
