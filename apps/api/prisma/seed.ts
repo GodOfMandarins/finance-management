@@ -1,3 +1,4 @@
+﻿/// <reference types="node" />
 import { PrismaClient, TransactionType, UserRole } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -8,101 +9,179 @@ async function main() {
   await prisma.financeSpace.deleteMany();
   await prisma.user.deleteMany();
 
-  const user = await prisma.user.create({
-    data: {
-      email: "user@example.com",
-      name: "Demo User",
-      passwordHash: "demo-password-hash",
-      role: UserRole.USER,
-      isBlocked: false,
-      spaces: {
-        create: [
-          {
-            name: "Asmeniniai finansai",
-            description: "Kasdienės pajamos ir išlaidos",
-            budgets: {
-              create: [
-                {
-                  name: "Maistas",
-                  limit: 450,
-                  transactions: {
-                    create: [
-                      {
-                        type: TransactionType.EXPENSE,
-                        amount: 36.75,
-                        comment: "Maisto prekės savaitei",
-                        date: new Date("2026-09-20"),
-                      },
-                      {
-                        type: TransactionType.EXPENSE,
-                        amount: 12.5,
-                        comment: "Pietūs mieste",
-                        date: new Date("2026-09-22"),
-                      },
-                    ],
-                  },
-                },
-                {
-                  name: "Pajamos",
-                  limit: 2500,
-                  transactions: {
-                    create: [
-                      {
-                        type: TransactionType.INCOME,
-                        amount: 1800,
-                        comment: "Atlyginimas",
-                        date: new Date("2026-09-15"),
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          },
-          {
-            name: "Bendras buto biudžetas",
-            description: "Bendrai nuomai ir komunaliniams",
-            budgets: {
-              create: [
-                {
-                  name: "Nuoma ir komunaliniai",
-                  limit: 900,
-                  transactions: {
-                    create: [
-                      {
-                        type: TransactionType.EXPENSE,
-                        amount: 520,
-                        comment: "Nuoma",
-                        date: new Date("2026-09-05"),
-                      },
-                      {
-                        type: TransactionType.EXPENSE,
-                        amount: 84.32,
-                        comment: "Elektra ir vanduo",
-                        date: new Date("2026-09-10"),
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          },
-        ],
+  const users = await Promise.all([
+    prisma.user.create({
+      data: {
+        email: "ieva@example.com",
+        name: "Ieva Mazvilaite",
+        passwordHash: "demo-password-hash",
+        role: UserRole.USER,
+        isBlocked: false,
       },
-    },
-  });
+    }),
+    prisma.user.create({
+      data: {
+        email: "mantas@example.com",
+        name: "Mantas Petrauskas",
+        passwordHash: "demo-password-hash",
+        role: UserRole.USER,
+        isBlocked: false,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        email: "ruta@example.com",
+        name: "Ruta Jonaitiene",
+        passwordHash: "demo-password-hash",
+        role: UserRole.USER,
+        isBlocked: false,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        email: "tomas@example.com",
+        name: "Tomas Kazlauskas",
+        passwordHash: "demo-password-hash",
+        role: UserRole.USER,
+        isBlocked: true,
+      },
+    }),
+    prisma.user.create({
+      data: {
+        email: "admin@example.com",
+        name: "Admin User",
+        passwordHash: "admin-password-hash",
+        role: UserRole.ADMIN,
+        isBlocked: false,
+      },
+    }),
+  ]);
 
-  await prisma.user.create({
-    data: {
-      email: "admin@example.com",
-      name: "Admin User",
-      passwordHash: "admin-password-hash",
-      role: UserRole.ADMIN,
-      isBlocked: false,
-    },
-  });
+  const spaces = await Promise.all([
+    prisma.financeSpace.create({
+      data: {
+        userID: users[0].id,
+        name: "Personal finances",
+        description: "Daily income and expenses for one person",
+      },
+    }),
+    prisma.financeSpace.create({
+      data: {
+        userID: users[0].id,
+        name: "Shared apartment budget",
+        description: "Rent, utilities and shared home expenses",
+      },
+    }),
+    prisma.financeSpace.create({
+      data: {
+        userID: users[1].id,
+        name: "Family budget",
+        description: "Monthly planning for household finances",
+      },
+    }),
+    prisma.financeSpace.create({
+      data: {
+        userID: users[2].id,
+        name: "Travel fund",
+        description: "Savings and expenses for planned trips",
+      },
+    }),
+    prisma.financeSpace.create({
+      data: {
+        userID: users[3].id,
+        name: "Freelance income",
+        description: "Project income and work related expenses",
+      },
+    }),
+  ]);
 
-  console.log(`Seeded demo data for ${user.email}`);
+  const budgets = await Promise.all([
+    prisma.budget.create({
+      data: {
+        spaceId: spaces[0].id,
+        name: "Food",
+        limit: 450,
+      },
+    }),
+    prisma.budget.create({
+      data: {
+        spaceId: spaces[1].id,
+        name: "Rent and utilities",
+        limit: 900,
+      },
+    }),
+    prisma.budget.create({
+      data: {
+        spaceId: spaces[2].id,
+        name: "Children and school",
+        limit: 350,
+      },
+    }),
+    prisma.budget.create({
+      data: {
+        spaceId: spaces[3].id,
+        name: "Flights and hotels",
+        limit: 1200,
+      },
+    }),
+    prisma.budget.create({
+      data: {
+        spaceId: spaces[4].id,
+        name: "Work equipment",
+        limit: 700,
+      },
+    }),
+  ]);
+
+  await Promise.all([
+    prisma.transaction.create({
+      data: {
+        budgetId: budgets[0].id,
+        type: TransactionType.EXPENSE,
+        amount: 36.75,
+        comment: "Weekly groceries",
+        date: new Date("2026-09-20"),
+      },
+    }),
+    prisma.transaction.create({
+      data: {
+        budgetId: budgets[1].id,
+        type: TransactionType.EXPENSE,
+        amount: 520,
+        comment: "Monthly rent payment",
+        date: new Date("2026-09-05"),
+      },
+    }),
+    prisma.transaction.create({
+      data: {
+        budgetId: budgets[2].id,
+        type: TransactionType.EXPENSE,
+        amount: 79.99,
+        comment: "School supplies",
+        date: new Date("2026-09-12"),
+      },
+    }),
+    prisma.transaction.create({
+      data: {
+        budgetId: budgets[3].id,
+        type: TransactionType.EXPENSE,
+        amount: 310,
+        comment: "Flight tickets",
+        date: new Date("2026-09-18"),
+      },
+    }),
+    prisma.transaction.create({
+      data: {
+        budgetId: budgets[4].id,
+        type: TransactionType.INCOME,
+        amount: 1450,
+        comment: "Freelance project payment",
+        date: new Date("2026-09-25"),
+      },
+    }),
+  ]);
+
+  console.log("Seeded 5 users, 5 finance spaces, 5 budgets and 5 transactions.");
 }
 
 main()
