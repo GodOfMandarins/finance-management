@@ -1,5 +1,6 @@
 node_modules/
 dist/
+apps/api/public/
 .env
 .env.*
 !.env.example
@@ -9,4 +10,7 @@ docs/
 .claude/
 .cursor/
 .devin/
-docs/
+LAB*_*.md
+apps/api/scripts/lab*-smoke.js
+design/
+postman/

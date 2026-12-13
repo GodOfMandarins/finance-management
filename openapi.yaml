@@ -2,13 +2,20 @@ openapi: 3.0.3
 info:
   title: Finance Management API
   version: 1.0.0
-  description: REST API for managing finance spaces, budgets and transactions.
+  description: REST API for managing finance spaces, budgets and transactions. System roles are USER, AUDITOR (read-only access to all spaces), and ADMIN (user management and read access to all spaces). Space ownership is checked separately.
 
 servers:
   - url: http://localhost:3001
     description: Local development server
 
+security:
+  - bearerAuth: []
+
 tags:
+  - name: Auth
+    description: Registration, login, refresh and logout
+  - name: Users
+    description: Administrator user management
   - name: Spaces
     description: Finance space management
   - name: Budgets
@@ -19,10 +26,171 @@ tags:
 paths:
   /api/health:
     get:
+      security: []
       summary: Check API health
       responses:
         "200":
           description: API is running
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Register a user with the USER role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created without password hash
+          content:
+            application/json:
+              example:
+                id: 12
+                email: ieva@example.com
+                name: Ieva
+                role: USER
+                createdAt: "2026-12-14T10:00:00.000Z"
+        "409": { description: Email already registered }
+        "422": { description: Invalid payload }
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Log in and receive access and refresh tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Access token (15 minutes) and refresh token (30 days)
+          content:
+            application/json:
+              example:
+                accessToken: "<signed-jwt>"
+                refreshToken: "<opaque-refresh-token>"
+                tokenType: Bearer
+                expiresIn: 900
+                user: { id: 12, email: ieva@example.com, name: Ieva, role: USER }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              example: { error: Invalid credentials }
+        "403": { description: Account blocked }
+        "422": { description: Invalid payload }
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Get the authenticated user's ID and system role
+      responses:
+        "200": { description: Authenticated user }
+        "401": { description: Missing, expired or invalid access token }
+        "403": { description: Account blocked }
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Rotate a refresh token and issue a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200": { description: New access and refresh tokens }
+        "401": { description: Invalid, expired or reused refresh token }
+        "422": { description: Invalid payload }
+
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      security: []
+      summary: Revoke all user refresh tokens and invalidate access tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "204": { description: Logged out }
+        "401": { description: Invalid refresh token }
+        "422": { description: Invalid payload }
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List users (administrator only)
+      responses:
+        "200": { description: Users without password hashes }
+        "401": { description: Authentication required }
+        "403": { description: Administrator role required }
+
+  /api/users/{id}/block:
+    patch:
+      tags: [Users]
+      summary: Block or unblock a user (administrator only)
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockUserRequest"
+      responses:
+        "200": { description: User block state updated }
+        "403": { description: Administrator role required or own account }
+        "404": { description: User not found }
+        "422": { description: Invalid payload }
+
+  /api/users/{id}/role:
+    patch:
+      tags: [Users]
+      summary: Assign USER or AUDITOR system role (administrator only)
+      description: Invalidates the target user's existing access and refresh tokens. Cannot change own role or another administrator's role.
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeRoleRequest"
+            example:
+              role: AUDITOR
+      responses:
+        "200":
+          description: Role updated or already assigned
+          content:
+            application/json:
+              example: { id: 12, email: ieva@example.com, name: Ieva, role: AUDITOR, isBlocked: false }
+        "400": { description: Invalid user id }
+        "403": { description: Administrator required or protected administrator role }
+        "404": { description: User not found }
+        "422": { description: Invalid payload }
+
+  /api/users/{id}:
+    delete:
+      tags: [Users]
+      summary: Delete a user (administrator only)
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204": { description: User deleted }
+        "403": { description: Administrator role required or own account }
+        "404": { description: User not found }
 
   /api/spaces:
     get:
@@ -48,6 +216,17 @@ paths:
       responses:
         "200":
           description: List of finance spaces
+          content:
+            application/json:
+              example:
+                data:
+                  - id: 4
+                    userID: 12
+                    name: Namų finansai
+                    description: Bendras biudžetas
+                    budgets: []
+                    members: []
+                pagination: { page: 1, limit: 10, total: 1, totalPages: 1 }
         "400":
           description: Invalid pagination or filter parameters
 
@@ -64,8 +243,17 @@ paths:
       responses:
         "201":
           description: Finance space created
-        "404":
-          description: User not found
+          content:
+            application/json:
+              example:
+                id: 4
+                userID: 12
+                name: Namų finansai
+                description: Bendras biudžetas
+                createdAt: "2026-12-14T10:00:00.000Z"
+                updatedAt: "2026-12-14T10:00:00.000Z"
+        "403":
+          description: Auditor role is read-only
         "422":
           description: Invalid payload
 
@@ -130,10 +318,77 @@ paths:
       responses:
         "200":
           description: Summary built from finance space, budgets and transactions
+          content:
+            application/json:
+              example:
+                space: { id: 4, name: Namų finansai, description: Bendras biudžetas }
+                totals: { income: 450, expenses: 25.5, balance: 424.5 }
+                budgets:
+                  - { id: 7, name: Maistas, limit: 500, spent: 25.5, income: 0, allocated: 450, available: 424.5, remaining: 474.5 }
+                _links: { self: "/api/spaces/4/summary", space: "/api/spaces/4", budgets: "/api/budgets?spaceId=4" }
         "400":
           description: Invalid space id
         "404":
           description: Finance space not found
+
+  /api/spaces/{id}/members:
+    get:
+      tags: [Spaces]
+      summary: List members of an accessible space
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200": { description: Space members }
+        "404": { description: Space not found or inaccessible }
+    post:
+      tags: [Spaces]
+      summary: Add a registered user to an owned space
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddMemberRequest"
+      responses:
+        "201": { description: Member added }
+        "404": { description: Space or user not found }
+        "409": { description: User is already a member }
+        "422": { description: Invalid payload }
+
+  /api/spaces/{id}/members/{userId}:
+    delete:
+      tags: [Spaces]
+      summary: Remove a member or leave a shared space
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+        - name: userId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "204": { description: Membership removed }
+        "404": { description: Membership not found or inaccessible }
+
+  /api/spaces/{id}/budgets/{budgetId}/transactions/{transactionId}:
+    get:
+      tags: [Spaces]
+      summary: Get a transaction scoped to its budget and finance space
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+        - name: budgetId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: transactionId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200": { description: Space with the selected budget and transaction }
+        "400": { description: Invalid ID }
+        "404": { description: Resource not found or inaccessible }
 
   /api/budgets:
     get:
@@ -274,6 +529,94 @@ paths:
         "400":
           description: Invalid pagination or filter parameters
 
+  /api/incomes:
+    get:
+      tags: [Incomes]
+      summary: List the signed-in user's global income records and budget allocations
+      responses:
+        "200":
+          description: Income records with allocations across accessible finance spaces
+          content:
+            application/json:
+              example:
+                - id: 8
+                  userId: 12
+                  source: Atlyginimas
+                  amount: "1500"
+                  date: "2026-12-14T00:00:00.000Z"
+                  allocations:
+                    - { id: 10, budgetId: 7, amount: "450", budget: { name: Maistas, space: { name: Namų finansai } } }
+    post:
+      tags: [Incomes]
+      summary: Create income and optionally allocate it to budgets in any accessible space
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIncomeRequest"
+      responses:
+        "201":
+          description: Income created
+          content:
+            application/json:
+              example:
+                id: 8
+                userId: 12
+                source: Atlyginimas
+                amount: "1500"
+                date: "2026-12-14T00:00:00.000Z"
+                allocations:
+                  - { id: 10, incomeId: 8, budgetId: 7, amount: "450" }
+        "422":
+          description: Invalid payload, inaccessible budget, or allocations exceed income
+
+  /api/incomes/{id}:
+    get:
+      tags: [Incomes]
+      summary: Get the signed-in user's income record
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Income found
+        "400":
+          description: Invalid income id
+        "404":
+          description: Income not found
+    patch:
+      tags: [Incomes]
+      summary: Update income or replace its budget allocations
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateIncomeRequest"
+      responses:
+        "200":
+          description: Income updated
+        "400":
+          description: Invalid income id
+        "404":
+          description: Income not found
+        "422":
+          description: Invalid payload or allocation
+    delete:
+      tags: [Incomes]
+      summary: Delete own income and its allocations
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Income deleted
+        "400":
+          description: Invalid income id
+        "404":
+          description: Income not found
+
   /api/transactions/{id}:
     get:
       tags:
@@ -354,6 +697,12 @@ paths:
           description: Invalid payload
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   parameters:
     IdParam:
       name: id
@@ -364,15 +713,55 @@ components:
         example: 1
 
   schemas:
+    RegisterRequest:
+      type: object
+      required: [email, name, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, example: ieva@example.com }
+        name: { type: string, minLength: 2, example: Ieva }
+        password: { type: string, minLength: 12, format: password }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, example: ieva@example.com }
+        password: { type: string, format: password }
+
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string, description: Opaque token issued on login or refresh }
+
+    AddMemberRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email, example: member@example.com }
+
+    BlockUserRequest:
+      type: object
+      required: [isBlocked]
+      additionalProperties: false
+      properties:
+        isBlocked: { type: boolean, example: true }
+
+    ChangeRoleRequest:
+      type: object
+      required: [role]
+      additionalProperties: false
+      properties:
+        role: { type: string, enum: [USER, AUDITOR], example: AUDITOR }
+
     CreateSpaceRequest:
       type: object
       required:
-        - userID
         - name
+      additionalProperties: false
       properties:
-        userID:
-          type: integer
-          example: 1
         name:
           type: string
           example: Keliones biudzetas
@@ -422,7 +811,7 @@ components:
       properties:
         type:
           type: string
-          enum: [INCOME, EXPENSE]
+          enum: [EXPENSE]
           example: EXPENSE
         amount:
           type: number
@@ -440,7 +829,7 @@ components:
       properties:
         type:
           type: string
-          enum: [INCOME, EXPENSE]
+          enum: [EXPENSE]
           example: EXPENSE
         amount:
           type: number
@@ -452,3 +841,55 @@ components:
           type: string
           format: date
           example: 2026-10-04
+
+    IncomeAllocationRequest:
+      type: object
+      required: [budgetId, amount]
+      properties:
+        budgetId:
+          type: integer
+          example: 1
+        amount:
+          type: number
+          example: 400
+
+    CreateIncomeRequest:
+      type: object
+      required: [source, amount, date]
+      properties:
+        source:
+          type: string
+          example: Atlyginimas
+        amount:
+          type: number
+          example: 1450
+        date:
+          type: string
+          format: date
+          example: 2026-12-13
+        comment:
+          type: string
+          example: Gruodžio mėnuo
+        allocations:
+          type: array
+          description: Allocations may target budgets in different spaces. Their sum cannot exceed income.
+          items:
+            $ref: "#/components/schemas/IncomeAllocationRequest"
+
+    UpdateIncomeRequest:
+      type: object
+      description: Supplying allocations replaces the full allocation list; omitting it keeps existing allocations.
+      properties:
+        source:
+          type: string
+        amount:
+          type: number
+        date:
+          type: string
+          format: date
+        comment:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncomeAllocationRequest"

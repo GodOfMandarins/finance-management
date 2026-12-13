@@ -8,6 +8,7 @@ datasource db {
 }
 enum UserRole{
   USER 
+  AUDITOR
   ADMIN
 }
 enum TransactionType {
@@ -21,9 +22,14 @@ model User {
   passwordHash String
   role UserRole @default(USER)
   isBlocked Boolean @default(false)
+  tokenVersion Int @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   spaces FinanceSpace[]
+  memberships        SpaceMembership[]
+  createdTransactions Transaction[] @relation("TransactionCreator")
+  incomes Income[]
+  refreshSessions RefreshSession[]
 }
 model FinanceSpace {
   id Int @id @default(autoincrement())
@@ -35,6 +41,7 @@ model FinanceSpace {
 
   user User @relation(fields: [userID], references: [id], onDelete: Cascade)
   budgets Budget[]
+  members SpaceMembership[]
 }
 model Budget {
   id        Int           @id @default(autoincrement())
@@ -46,6 +53,7 @@ model Budget {
 
   space        FinanceSpace  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
   transactions Transaction[]
+  allocations IncomeAllocation[]
 }
 
 model Transaction {
@@ -59,4 +67,52 @@ model Transaction {
   updatedAt   DateTime        @updatedAt
 
   budget      Budget          @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  createdById Int?
+  createdBy   User? @relation("TransactionCreator", fields: [createdById], references: [id], onDelete: SetNull)
+}
+model Income {
+  id          Int          @id @default(autoincrement())
+  userId      Int
+  amount      Decimal      @db.Decimal(10, 2)
+  source      String
+  comment     String?
+  date        DateTime
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allocations IncomeAllocation[]
+}
+model IncomeAllocation {
+  id       Int     @id @default(autoincrement())
+  incomeId Int
+  budgetId Int
+  amount   Decimal @db.Decimal(10, 2)
+
+  income   Income  @relation(fields: [incomeId], references: [id], onDelete: Cascade)
+  budget   Budget  @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@unique([incomeId, budgetId])
+}
+
+model SpaceMembership {
+  id       Int      @id @default(autoincrement())
+  spaceId  Int
+  userId   Int
+  joinedAt DateTime @default(now())
+
+  space FinanceSpace @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, userId])
+}
+
+model RefreshSession {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -1,9 +1,17 @@
 ﻿/// <reference types="node" />
 import { PrismaClient, TransactionType, UserRole } from "@prisma/client";
+import { hashPassword } from "../src/password";
 
 const prisma = new PrismaClient();
 
 async function main() {
+  const demoPassword = process.env.SEED_USER_PASSWORD;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  if (!demoPassword || demoPassword.length < 12 || !adminPassword || adminPassword.length < 12) {
+    throw new Error("Set SEED_USER_PASSWORD and SEED_ADMIN_PASSWORD to at least 12 characters");
+  }
+  const demoPasswordHash = await hashPassword(demoPassword);
+  const adminPasswordHash = await hashPassword(adminPassword);
   await prisma.transaction.deleteMany();
   await prisma.budget.deleteMany();
   await prisma.financeSpace.deleteMany();
@@ -14,7 +22,7 @@ async function main() {
       data: {
         email: "ieva@example.com",
         name: "Ieva Mazvilaite",
-        passwordHash: "demo-password-hash",
+        passwordHash: demoPasswordHash,
         role: UserRole.USER,
         isBlocked: false,
       },
@@ -23,7 +31,7 @@ async function main() {
       data: {
         email: "mantas@example.com",
         name: "Mantas Petrauskas",
-        passwordHash: "demo-password-hash",
+        passwordHash: demoPasswordHash,
         role: UserRole.USER,
         isBlocked: false,
       },
@@ -32,7 +40,7 @@ async function main() {
       data: {
         email: "ruta@example.com",
         name: "Ruta Jonaitiene",
-        passwordHash: "demo-password-hash",
+        passwordHash: demoPasswordHash,
         role: UserRole.USER,
         isBlocked: false,
       },
@@ -41,7 +49,7 @@ async function main() {
       data: {
         email: "tomas@example.com",
         name: "Tomas Kazlauskas",
-        passwordHash: "demo-password-hash",
+        passwordHash: demoPasswordHash,
         role: UserRole.USER,
         isBlocked: true,
       },
@@ -50,7 +58,7 @@ async function main() {
       data: {
         email: "admin@example.com",
         name: "Admin User",
-        passwordHash: "admin-password-hash",
+        passwordHash: adminPasswordHash,
         role: UserRole.ADMIN,
         isBlocked: false,
       },
@@ -173,15 +181,30 @@ async function main() {
     prisma.transaction.create({
       data: {
         budgetId: budgets[4].id,
-        type: TransactionType.INCOME,
-        amount: 1450,
-        comment: "Freelance project payment",
+        type: TransactionType.EXPENSE,
+        amount: 45,
+        comment: "Software subscription",
         date: new Date("2026-09-25"),
       },
     }),
   ]);
 
-  console.log("Seeded 5 users, 5 finance spaces, 5 budgets and 5 transactions.");
+  await prisma.income.create({
+    data: {
+      userId: users[0].id,
+      source: "Salary",
+      amount: 1450,
+      date: new Date("2026-09-25"),
+      allocations: {
+        create: [
+          { budgetId: budgets[0].id, amount: 450 },
+          { budgetId: budgets[1].id, amount: 900 },
+        ],
+      },
+    },
+  });
+
+  console.log("Seeded 5 users, 5 finance spaces, 5 budgets, 5 expense transactions and 1 income.");
 }
 
 main()
